@@ -2,7 +2,6 @@
 
 **Ultimate Farmer Helper** — a full-stack web app that helps farmers choose crops, estimate yield, check mandi prices, and detect plant disease from photos.
 
-[![CI](https://github.com/aadhyanthrao/agrivision/actions/workflows/ci.yml/badge.svg)](https://github.com/aadhyanthrao/agrivision/actions/workflows/ci.yml)
 
 ---
 
@@ -171,23 +170,6 @@ npm run lint
 npm run build
 ```
 
----
-
-## Docker (backend only)
-
-```bash
-cd backend
-docker build -t agrivision-api .
-docker run --rm -p 8000:8000 \
-  -e ALLOWED_ORIGINS=http://localhost:3000 \
-  -v "$(pwd)/models:/app/models:ro" \
-  agrivision-api
-```
-
-Mount your `models/` directory into the container. There is no frontend Docker image yet.
-
----
-
 ## Project layout
 
 ```
@@ -209,45 +191,3 @@ Mount your `models/` directory into the container. There is no frontend Docker i
     └── scripts/               # Data export utilities
 ```
 
----
-
-## CI
-
-On push/PR to `main` or `master`, GitHub Actions runs:
-
-- **Frontend** — `npm ci` → lint → build → Jest
-- **Backend** — `pip install -r requirements-dev.txt` → pytest
-
-Update the badge URL in this README if your GitHub repo name differs.
-
----
-
-## Security notes
-
-- **Demo sign-in** — credentials are logged to the dev server terminal only; no passwords are stored. Do not use this pattern in production.
-- If `frontend/.env` was ever committed, **rotate** your `DATABASE_URL` credentials and ensure `.env` stays untracked.
-- The disease endpoint accepts user-uploaded images; file size and type limits are enforced in the frontend uploader.
-
----
-
-## Known limitations
-
-1. **URL typos** — Routes use `yield-predction` and `crop-disease-predction` (missing “i”). Renaming would need redirects and bookmark updates.
-2. **Models not in git** — Clone + copy models locally, or use Git LFS / release assets.
-3. **Dashboard** — Requires a live `DATABASE_URL`; `/api/predictions` returns 500 if the DB is unreachable.
-4. **No docker-compose** — Frontend and backend are started separately.
-5. **External crop images** — Some cards load images from third-party URLs; host locally for offline use.
-
----
-
-## License
-
-Add your license here if publishing publicly.
-
----
-
-## Contributing
-
-1. Branch from `main` (or `master`).
-2. Run backend and frontend tests before opening a PR.
-3. Do not commit secrets, `node_modules/`, `.next/`, virtualenv folders, or large model binaries.
