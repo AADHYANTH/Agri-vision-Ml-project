@@ -1,0 +1,161 @@
+"use client";
+import { apiFetch } from "@/lib/apiClient";
+import { savePrediction } from "@/lib/predictions";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import CustomFormField from "@/components/customFormComponents/CustomFormField";
+import PredictorShell from "@/components/ui/PredictorShell";
+import Spinner from "@/components/ui/Spinner";
+import { Modal } from "@/components/Modal";
+import { useState } from "react";
+import RecommendationCard from "@/components/cards/RecommendationCard";
+import type { FeatureImportanceItem } from "@/components/charts/FeatureImportanceChart";
+import { cropMap } from "@/constants/labelEncodings";
+import {
+  cropRecommendationFormSchema,
+  type CropRecommendationFormValues,
+} from "@/lib/schemas/cropRecommendation";
+
+const FORM_SECTIONS = [
+  {
+    title: "Soil nutrients",
+    fields: [
+      { name: "Nitrogen" as const, label: "Nitrogen", placeholder: "e.g. 2" },
+      { name: "Potassium" as const, label: "Potassium", placeholder: "e.g. 10" },
+      { name: "phosporous" as const, label: "Phosphorous", placeholder: "e.g. 10" },
+    ],
+  },
+  {
+    title: "Weather",
+    fields: [
+      { name: "temperature" as const, label: "Temperature (°C)", placeholder: "e.g. 20" },
+      { name: "PH" as const, label: "pH", placeholder: "e.g. 7" },
+      { name: "Humidity" as const, label: "Humidity (%)", placeholder: "e.g. 50" },
+      { name: "rainfall" as const, label: "Rainfall (mm)", placeholder: "e.g. 100" },
+    ],
+  },
+];
+
+export default function CropRecommendationPage() {
+  const form = useForm<CropRecommendationFormValues>({
+    resolver: zodResolver(cropRecommendationFormSchema),
+    mode: "onChange",
+    defaultValues: {
+      Nitrogen: 2,
+      Potassium: 10,
+      phosporous: 10,
+      temperature: 20,
+      PH: 7,
+      Humidity: 50,
+      rainfall: 100,
+    },
+  });
+  const [isOpen, setIsOpen] = useState(false);
+  const { handleSubmit, formState: { isSubmitting } } = form;
+  const [data, setData] = useState("");
+  const [featureImportance, setFeatureImportance] = useState<FeatureImportanceItem[]>([]);
+  const [submittedInputs, setSubmittedInputs] = useState<Record<string, unknown>>({});
+  const [confidence, setConfidence] = useState<number | null>(null);
+
+  async function onSubmit(values: CropRecommendationFormValues) {
+    try {
+      const query = {
+        Nitrogen: values.Nitrogen,
+        Potassium: values.Potassium,
+        phosporous: values.phosporous,
+        temperature: values.temperature,
+        Humidity: values.Humidity,
+        PH: values.PH,
+        rainfall: values.rainfall,
+      };
+      const response = await apiFetch<{
+        prediction: number;
+        confidence?: number;
+        feature_importance?: FeatureImportanceItem[];
+      }>("/api/recommend", {
+        method: "POST",
+        body: query,
+      });
+
+      if (response?.prediction !== undefined) {
+        const num = Number(response.prediction);
+        const crop = cropMap[num];
+        setData(crop);
+        setFeatureImportance(response.feature_importance ?? []);
+        setSubmittedInputs(query);
+        setConfidence(response.confidence ?? null);
+        savePrediction({
+          type: "RECOMMENDATION",
+          values: query,
+          result: {
+            prediction: num,
+            crop,
+            feature_importance: response.feature_importance ?? [],
+          },
+          confidence: response.confidence ?? null,
+        });
+        setIsOpen(true);
+      }
+    } catch (error) {
+      console.error("Crop recommendation failed:", error);
+    }
+  }
+
+  return (
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        component={
+          <RecommendationCard
+            data={data}
+            featureImportance={featureImportance}
+            inputs={submittedInputs}
+            confidence={confidence}
+            onClose={() => setIsOpen(false)}
+          />
+        }
+      />
+      <PredictorShell
+        title="Crop recommendation"
+        subtitle="Enter your soil and weather details. We will suggest a crop that may grow well."
+      >
+        <Form {...form}>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+            {FORM_SECTIONS.map((section) => (
+              <div key={section.title}>
+                <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {section.title}
+                </h3>
+                <div className="grid grid-cols-1 gap-4">
+                  {section.fields.map((field) => (
+                    <CustomFormField
+                      key={field.name}
+                      control={form.control}
+                      name={field.name}
+                      label={field.label}
+                      placeholder={field.placeholder}
+                      type="number"
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+            <Button type="submit" disabled={isSubmitting} className="w-full">
+              {isSubmitting ? (
+                <>
+                  <Spinner className="mr-2" />
+                  Working…
+                </>
+              ) : (
+                "Get crop recommendation"
+              )}
+            </Button>
+          </form>
+        </Form>
+      </PredictorShell>
+    </>
+  );
+}

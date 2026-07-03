@@ -1,0 +1,39 @@
+# Python 3.10–3.13 required (Dockerfile: python:3.12-slim).
+# tensorflow 2.21.0 has no wheels for Python 3.14+.
+#
+# TensorFlow packaging (July 2026):
+#   - tensorflow      — macOS arm64, Windows, Linux (CPU/GPU unified wheel)
+#   - tensorflow-cpu  — Linux x86_64 only; NOT installable on macOS
+# Local macOS dev and cross-platform installs use `tensorflow` below.
+# For minimal Linux x86_64 Docker images, swap to tensorflow-cpu==2.21.0.
+#
+# scikit-learn is pinned to 1.6.1 (not latest 1.9.0) because joblib artifacts
+# in models/ were serialized with sklearn 1.6.1. sklearn 1.9.0 fails to
+# unpickle crop_price.joblib (_RemainderColsList). Re-export models to upgrade.
+
+# Web framework & server
+fastapi==0.139.0
+uvicorn[standard]==0.49.0
+starlette==1.3.1
+python-multipart==0.0.32
+
+# Settings & validation
+pydantic==2.13.4
+pydantic-settings==2.14.2
+
+# ML / model inference
+tensorflow==2.21.0
+# Keras 2 compat — required to load legacy .h5 models with slash layer names
+tf-keras==2.21.0
+scikit-learn==1.6.1
+joblib==1.5.3
+scipy==1.15.3
+
+# Numerical & tabular data
+# numpy must stay <2.3.0 — opencv-python-headless 4.12.x requires numpy>=2,<2.3
+numpy==2.2.6
+pandas==2.3.3
+
+# Image processing
+pillow==12.3.0
+opencv-python-headless==4.12.0.88

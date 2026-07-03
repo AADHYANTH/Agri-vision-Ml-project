@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  height: 100%;
+  width: 100%;
+}
+
+@layer base {
+  :root {
+    --background: 140 16% 91%;
+    --foreground: 30 25% 14%;
+    --card: 40 43% 96%;
+    --card-foreground: 30 25% 14%;
+    --popover: 40 43% 96%;
+    --popover-foreground: 30 25% 14%;
+    --primary: 152 33% 27%;
+    --primary-foreground: 40 43% 96%;
+    --secondary: 195 30% 42%;
+    --secondary-foreground: 40 43% 96%;
+    --muted: 140 12% 86%;
+    --muted-foreground: 30 12% 38%;
+    --accent: 43 89% 38%;
+    --accent-foreground: 40 43% 96%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 40 43% 96%;
+    --border: 140 12% 80%;
+    --input: 140 12% 80%;
+    --ring: 43 89% 38%;
+    --radius: 0.75rem;
+    --chart-1: 152 33% 27%;
+    --chart-2: 195 30% 42%;
+    --chart-3: 43 89% 38%;
+    --chart-4: 25 35% 42%;
+    --chart-5: 140 16% 70%;
+  }
+}
+
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display), Georgia, serif;
+  }
+
+  .font-body {
+    font-family: var(--font-body), system-ui, sans-serif;
+  }
+
+  .font-data {
+    font-family: var(--font-mono), ui-monospace, monospace;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

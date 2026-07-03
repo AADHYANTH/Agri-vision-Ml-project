@@ -1,36 +1,24 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# Monorepo root — workspace-specific rules live in frontend/ and backend/
 
-# dependencies
-/node_modules
-/.pnp
-.pnp.js
-.yarn/install-state.gz
-
-# testing
-/coverage
-
-# next.js
-/.next/
-/out/
-
-# production
-/build
-
-# misc
+# OS
 .DS_Store
+Thumbs.db
 *.pem
 
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+# Editor
+.vscode/
+.idea/
 
-# local env files
-.env*.local
+# Secrets (never commit real values)
+.env
+.env.*
+!.env.example
 
-# vercel
-.vercel
+# Root npm accident (use frontend/package.json only)
+node_modules/
+package-lock.json
 
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+# Python caches at root
+__pycache__/
+*.py[cod]
+.pytest_cache/

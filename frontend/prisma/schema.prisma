@@ -1,0 +1,42 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PredictorType {
+  RECOMMENDATION
+  YIELD
+  PRICE
+  DISEASE
+}
+
+model User {
+  id         String      @id @default(cuid())
+  email      String?     @unique
+  password   String?
+  predictors Predictor[]
+}
+
+model Predictor {
+  id         String        @id @default(cuid())
+  name       String?
+  type       PredictorType
+  values     Json?
+  result     Json?
+  confidence Float?
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("Predictors")
+}

@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+.venv-test/
+env/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Large ML artifacts — keep locally or use Git LFS / release assets
+models/*.joblib
+models/*.h5
+!models/README.md
+
+# OS
+.DS_Store
