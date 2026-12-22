@@ -1,9 +1,15 @@
-import io
 import logging
+import os
+from asyncio import Semaphore
+
+# OpenCV reads its decoding limit when the module is first loaded.
+os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", "20000000")
+
+import cv2
 
 import numpy as np
 from fastapi import APIRouter, File, HTTPException, UploadFile
-from PIL import Image
+from starlette.concurrency import run_in_threadpool
 
 from core.gradcam import generate_gradcam_overlay
 from core.model_loader import get_disease_model, get_model_states
@@ -13,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["disease"])
 
+_inference_slot = Semaphore(1)
 MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png"}
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
@@ -47,39 +54,22 @@ def _validate_upload(file: UploadFile, contents: bytes) -> None:
             detail="Image must be smaller than 5MB.",
         )
 
-    try:
-        with Image.open(io.BytesIO(contents)) as image:
-            if image.format not in {"JPEG", "PNG"}:
-                raise HTTPException(
-                    status_code=422,
-                    detail="Only JPEG and PNG images are supported.",
-                )
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(
-            status_code=422,
-            detail="Uploaded file is not a valid image.",
-        ) from None
+    if not contents.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")):
+        raise HTTPException(status_code=422, detail="Only JPEG and PNG images are supported.")
 
 
 def _preprocess_image(contents: bytes) -> tuple[np.ndarray, np.ndarray]:
-    from tf_keras.applications.densenet import preprocess_input
+    try:
+        bgr = cv2.imdecode(np.frombuffer(contents, dtype=np.uint8), cv2.IMREAD_COLOR)
+    except cv2.error as exc:
+        raise HTTPException(status_code=422, detail="Use a valid image up to 20 megapixels.") from exc
+    if bgr is None:
+        raise HTTPException(status_code=422, detail="Image decoding failed.")
 
-    with Image.open(io.BytesIO(contents)) as image:
-        rgb_image = image.convert("RGB").resize((64, 64))
-        original_rgb = np.asarray(rgb_image, dtype=np.uint8)
-        array = np.asarray(rgb_image, dtype=np.float32)
-        batch = np.expand_dims(array, axis=0)
-        return preprocess_input(batch), original_rgb
-
-
-def _class_labels(model) -> list[str]:
-    if hasattr(model, "class_names") and model.class_names:
-        return [str(label) for label in model.class_names]
-
-    output_dim = int(model.output_shape[-1])
-    return [str(index) for index in range(output_dim)]
+    # The training dataset used bilinear resizing and unnormalized RGB pixels.
+    resized = cv2.resize(bgr, (64, 64), interpolation=cv2.INTER_LINEAR)
+    rgb = cv2.cvtColor(resized, cv2.COLOR_BGR2RGB)
+    return rgb[None, ...].astype(np.float32), rgb
 
 
 @router.post("/disease", response_model=DiseaseResponse)
@@ -88,14 +78,19 @@ async def predict_disease(
 ) -> DiseaseResponse:
     _ensure_model_loaded()
 
-    contents = await file.read()
+    contents = await file.read(MAX_FILE_SIZE_BYTES + 1)
     _validate_upload(file, contents)
+    async with _inference_slot:
+        return await run_in_threadpool(_classify, contents)
+
+
+def _classify(contents: bytes) -> DiseaseResponse:
 
     try:
         model = get_disease_model()
         batch, original_rgb = _preprocess_image(contents)
         probabilities_array = model.predict(batch, verbose=0)[0]
-        labels = _class_labels(model)
+        labels = model.class_names
 
         probabilities = {
             label: float(score)

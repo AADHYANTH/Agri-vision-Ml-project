@@ -1,34 +1,18 @@
 import { z } from "zod";
 
+function inRange(field: string, min: number, max: number) {
+  const message = `${field} must be between ${min} and ${max}.`;
+  return z.number({ error: `Enter ${field.toLowerCase()}.` }).min(min, message).max(max, message);
+}
+
 export const cropRecommendationFormSchema = z.object({
-  Nitrogen: z
-    .number()
-    .gte(0, { message: "Invalid value" })
-    .lte(5, { message: "Invalid value" }),
-  Potassium: z
-    .number()
-    .gte(5, { message: "Invalid value" })
-    .lte(205, { message: "Invalid value" }),
-  phosporous: z
-    .number()
-    .gte(5, { message: "Invalid value" })
-    .lte(145, { message: "Invalid value" }),
-  temperature: z
-    .number()
-    .gte(0, { message: "Invalid value" })
-    .lte(100, { message: "Invalid value" }),
-  PH: z
-    .number()
-    .gte(0, { message: "Invalid value" })
-    .lte(14, { message: "Invalid value" }),
-  Humidity: z
-    .number()
-    .gte(12, { message: "Invalid value" })
-    .lte(100, { message: "Invalid value" }),
-  rainfall: z
-    .number()
-    .gte(20, { message: "Invalid value" })
-    .lte(300, { message: "Invalid value" }),
+  Nitrogen: inRange("Nitrogen", 0, 140),
+  Potassium: inRange("Potassium", 5, 205),
+  phosporous: inRange("Phosphorus", 5, 145),
+  temperature: inRange("Temperature", 0, 100),
+  PH: inRange("pH", 0, 14),
+  Humidity: inRange("Humidity", 12, 100),
+  rainfall: inRange("Rainfall", 20, 300),
 });
 
 export type CropRecommendationFormValues = z.infer<

@@ -1,29 +1,22 @@
 "use client";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import PredictorShell from "@/components/ui/PredictorShell";
 import { ApiError, apiFetch } from "@/lib/apiClient";
 import { savePrediction } from "@/lib/predictions";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Form } from "@/components/ui/form";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import CustomDropDown from "@/components/customFormComponents/CustomDropDown";
 import Spinner from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/Modal";
 import RecommendationCard from "@/components/cards/RecommendationCard";
 import type { FeatureImportanceItem } from "@/components/charts/FeatureImportanceChart";
-import {
-  priceDefaults,
-  priceFieldOptions,
-} from "@/constants/priceOptions";
-import {
-  getCommoditiesForState,
-  getDistrictsForState,
-  getGradesForSelection,
-  getMarketsForStateDistrict,
-  getVarietiesForStateCommodity,
-} from "@/lib/priceFilters";
+import { priceDefaults, type PriceOptionField } from "@/constants/priceOptions";
+import { getPriceOptions } from "@/lib/priceFilters";
+
+const fieldOrder = ["State", "District", "Market", "Commodity", "Variety", "Grade"] as const;
 
 const formSchema = z.object({
   State: z.string().min(1, "Please select a state"),
@@ -32,6 +25,20 @@ const formSchema = z.object({
   Commodity: z.string().min(1, "Please select a commodity"),
   Variety: z.string().min(1, "Please select a variety"),
   Grade: z.string().min(1, "Please select a grade"),
+}).superRefine((values, ctx) => {
+  const options = getPriceOptions(values);
+  for (const field of fieldOrder) {
+    if (!values[field] || !options[field].includes(values[field])) {
+      if (values[field]) {
+        ctx.addIssue({
+          code: "custom",
+          path: [field],
+          message: "Choose an option that matches the preceding selections.",
+        });
+      }
+      break;
+    }
+  }
 });
 
 type PriceFormValues = z.infer<typeof formSchema>;
@@ -39,81 +46,30 @@ type PriceFormValues = z.infer<typeof formSchema>;
 const Page = () => {
   const form = useForm<PriceFormValues>({
     resolver: zodResolver(formSchema),
-    mode: "onChange",
+    reValidateMode: "onSubmit",
     defaultValues: priceDefaults,
   });
   const [isOpen, setIsOpen] = useState(false);
-  const { handleSubmit, formState: { isSubmitting, errors }, watch, setValue } =
+  const { handleSubmit, formState: { isSubmitting }, setValue, clearErrors } =
     form;
   const [data, setData] = useState(0);
   const [featureImportance, setFeatureImportance] = useState<FeatureImportanceItem[]>([]);
   const [submittedInputs, setSubmittedInputs] = useState<Record<string, unknown>>({});
   const [confidence, setConfidence] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
 
-  const state = watch("State");
-  const district = watch("District");
-  const commodity = watch("Commodity");
-  const variety = watch("Variety");
+  const selections = useWatch({ control: form.control });
+  const options = getPriceOptions(selections);
 
-  const districtOptions = useMemo(
-    () => getDistrictsForState(state),
-    [state],
-  );
-  const marketOptions = useMemo(
-    () => getMarketsForStateDistrict(state, district),
-    [state, district],
-  );
-  const commodityOptions = useMemo(
-    () => getCommoditiesForState(state),
-    [state],
-  );
-  const varietyOptions = useMemo(
-    () => getVarietiesForStateCommodity(state, commodity),
-    [state, commodity],
-  );
-  const gradeOptions = useMemo(
-    () => getGradesForSelection(state, commodity, variety),
-    [state, commodity, variety],
-  );
-
-  const prevState = useRef(state);
-  const prevDistrict = useRef(district);
-  const prevCommodity = useRef(commodity);
-  const prevVariety = useRef(variety);
-
-  useEffect(() => {
-    if (prevState.current !== state) {
-      setValue("District", "");
-      setValue("Market", "");
-      setValue("Commodity", "");
-      setValue("Variety", "");
-      setValue("Grade", "");
+  function onSelectionChange(field: PriceOptionField) {
+    const index = fieldOrder.indexOf(field);
+    for (const dependent of fieldOrder.slice(index + 1)) {
+      setValue(dependent, "", { shouldDirty: true });
     }
-    prevState.current = state;
-  }, [state, setValue]);
-
-  useEffect(() => {
-    if (prevDistrict.current !== district) {
-      setValue("Market", "");
-    }
-    prevDistrict.current = district;
-  }, [district, setValue]);
-
-  useEffect(() => {
-    if (prevCommodity.current !== commodity) {
-      setValue("Variety", "");
-      setValue("Grade", "");
-    }
-    prevCommodity.current = commodity;
-  }, [commodity, setValue]);
-
-  useEffect(() => {
-    if (prevVariety.current !== variety) {
-      setValue("Grade", "");
-    }
-    prevVariety.current = variety;
-  }, [variety, setValue]);
+    clearErrors(fieldOrder.slice(index));
+    setErrorMessage(null);
+  }
 
   async function onSubmit(values: PriceFormValues) {
     setErrorMessage(null);
@@ -121,15 +77,15 @@ const Page = () => {
     try {
       const responseData = await apiFetch<{
         prediction: number;
-        confidence?: number;
+        confidence?: number | null;
         feature_importance?: FeatureImportanceItem[];
       }>("/api/price", {
         method: "POST",
         body: values,
       });
 
-      const num = Number(responseData.prediction);
-      if (!Number.isFinite(num)) {
+      const num = responseData?.prediction;
+      if (!Number.isFinite(num) || num <= 0) {
         setErrorMessage("Could not read a price from the server response.");
         return;
       }
@@ -167,6 +123,7 @@ const Page = () => {
     <>
       <Modal
         isOpen={isOpen}
+        returnFocusRef={submitRef}
         onClose={() => setIsOpen(false)}
         component={
           <RecommendationCard
@@ -185,8 +142,8 @@ const Page = () => {
         bannerTitle="Guided lookup"
         bannerContent={
           <>
-            Pick your state first. District, market, commodity, and variety lists
-            will show only what matches your choices.
+            Submit the prefilled example or choose a location and crop. Each list
+            shows options recorded for the selections above it.
           </>
         }
       >
@@ -204,8 +161,8 @@ const Page = () => {
               label="State"
               description="Where the crop is sold"
               placeholder="Search states…"
-              options={priceFieldOptions.State}
-              errors={errors}
+              options={options.State}
+              onValueChange={() => onSelectionChange("State")}
             />
             <CustomDropDown
               control={form.control}
@@ -213,9 +170,8 @@ const Page = () => {
               label="District"
               description="Filtered by your state"
               placeholder="Search districts…"
-              options={districtOptions}
-              errors={errors}
-              isDisabled={!state}
+              options={options.District}
+              onValueChange={() => onSelectionChange("District")}
               emptyMessage="Select a state first"
             />
             <CustomDropDown
@@ -224,9 +180,8 @@ const Page = () => {
               label="Market (mandi)"
               description="Filtered by your district"
               placeholder="Search markets…"
-              options={marketOptions}
-              errors={errors}
-              isDisabled={!state || !district}
+              options={options.Market}
+              onValueChange={() => onSelectionChange("Market")}
               emptyMessage="Select a district first"
             />
             <p className="pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -236,12 +191,11 @@ const Page = () => {
               control={form.control}
               name="Commodity"
               label="Commodity"
-              description="Crops traded in your state"
+              description="Crops traded at the selected market"
               placeholder="Search commodities…"
-              options={commodityOptions}
-              errors={errors}
-              isDisabled={!state}
-              emptyMessage="Select a state first"
+              options={options.Commodity}
+              onValueChange={() => onSelectionChange("Commodity")}
+              emptyMessage="Select a market first"
             />
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Step 3 — Variety & grade
@@ -250,16 +204,11 @@ const Page = () => {
               control={form.control}
               name="Variety"
               label="Variety"
-              description="Only varieties recorded for this crop in your state"
+              description="Varieties recorded for this crop at the selected market"
               placeholder="Search varieties…"
-              options={varietyOptions}
-              errors={errors}
-              isDisabled={!state || !commodity}
-              emptyMessage={
-                !state || !commodity
-                  ? "Select state and commodity first"
-                  : "No varieties for this crop in the selected state"
-              }
+              options={options.Variety}
+              onValueChange={() => onSelectionChange("Variety")}
+              emptyMessage="Select a commodity first"
             />
             <CustomDropDown
               control={form.control}
@@ -267,10 +216,9 @@ const Page = () => {
               label="Grade"
               description="Quality grade for this variety"
               placeholder="Search grades…"
-              options={gradeOptions}
-              errors={errors}
-              isDisabled={!state || !commodity || !variety}
-              emptyMessage="Select commodity and variety first"
+              options={options.Grade}
+              onValueChange={() => onSelectionChange("Grade")}
+              emptyMessage="Select a variety first"
             />
 
             {errorMessage && (
@@ -282,7 +230,7 @@ const Page = () => {
               </div>
             )}
 
-            <Button type="submit" disabled={isSubmitting} className="w-full">
+            <Button ref={submitRef} type="submit" disabled={isSubmitting} className="w-full">
               {isSubmitting ? (
                 <>
                   <Spinner className="mr-2" />

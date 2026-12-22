@@ -1,11 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import React, { useMemo, useState } from "react";
-import {
-  CircularProgressbar,
-  buildStyles,
-} from "react-circular-progressbar";
-import "react-circular-progressbar/dist/styles.css";
+import ConfidenceRing from "@/components/ui/ConfidenceRing";
 import { Button } from "@/components/ui/button";
 import DownloadPdfReportButton from "@/components/DownloadPdfReportButton";
 import ResultCardShell from "@/components/ui/ResultCardShell";
@@ -74,16 +71,7 @@ const DiseaseResultCard = ({
     >
       <div className="flex items-center gap-4">
         <div className="h-20 w-20">
-          <CircularProgressbar
-            value={confidencePercent}
-            text={`${confidencePercent}%`}
-            styles={buildStyles({
-              textSize: "22px",
-              pathColor: "#2D5A42",
-              textColor: "#2C2419",
-              trailColor: "#E4EBE6",
-            })}
-          />
+          <ConfidenceRing percent={confidencePercent} />
         </div>
         <p className="text-sm text-muted-foreground">
           How sure the model is about this diagnosis
@@ -112,7 +100,7 @@ const DiseaseResultCard = ({
               Highlighted areas
             </Button>
           </div>
-          <img
+          <Image unoptimized width={320} height={320}
             src={showHeatmap && heatmapSrc ? heatmapSrc : originalImage ?? heatmapSrc ?? ""}
             alt={showHeatmap ? "Areas that influenced the diagnosis" : "Uploaded leaf photo"}
             className="max-h-64 w-full rounded-xl border border-border bg-muted object-contain"

@@ -1,33 +1,32 @@
 "use client";
-import React, { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import Select from "react-select";
-import {
-  Controller,
+import type {
   Control,
-  FieldErrors,
+  FieldPath,
   FieldValues,
-  ControllerRenderProps,
 } from "react-hook-form";
 import {
-  FormControl,
   FormDescription,
+  FormField,
   FormItem,
   FormLabel,
   FormMessage,
+  useFormField,
 } from "@/components/ui/form";
 
-interface CustomDropDownProps {
-  control: Control<any>;
-  name: string;
+interface CustomDropDownProps<T extends FieldValues> {
+  control: Control<T>;
+  name: FieldPath<T>;
   description?: string;
   placeholder?: string;
   label: string;
   options: Array<string>;
   className?: string;
-  errors: FieldErrors<FieldValues>;
   isClearable?: boolean;
   isDisabled?: boolean;
   emptyMessage?: string;
+  onValueChange?: (value: string) => void;
 }
 
 const selectStyles = {
@@ -62,8 +61,10 @@ const selectStyles = {
 };
 
 interface SelectFieldProps {
-  field: ControllerRenderProps<any, string>;
-  name: string;
+  value: unknown;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+  inputRef: (instance: unknown) => void;
   options: string[];
   placeholder: string;
   className: string;
@@ -73,8 +74,10 @@ interface SelectFieldProps {
 }
 
 function SelectField({
-  field,
-  name,
+  value,
+  onChange,
+  onBlur,
+  inputRef,
   options,
   placeholder,
   className,
@@ -82,30 +85,23 @@ function SelectField({
   isDisabled,
   emptyMessage,
 }: SelectFieldProps) {
+  const { formItemId, formMessageId, error } = useFormField();
   const selectOptions = useMemo(
     () => options.map((option) => ({ value: option, label: option })),
     [options],
   );
 
-  useEffect(() => {
-    if (field.value && !options.includes(field.value)) {
-      field.onChange("");
-    }
-  }, [field, options]);
-
-  const selected =
-    field.value && options.includes(field.value)
-      ? { value: field.value, label: field.value }
-      : null;
-
   return (
     <Select
-      inputId={name}
-      instanceId={name}
+      inputId={formItemId}
+      instanceId={formItemId}
+      ref={inputRef}
+      aria-invalid={Boolean(error)}
+      aria-errormessage={error ? formMessageId : undefined}
       options={selectOptions}
-      value={selected}
-      onChange={(selectedOption) => field.onChange(selectedOption?.value ?? "")}
-      onBlur={field.onBlur}
+      value={selectOptions.find((option) => option.value === value) ?? null}
+      onChange={(selectedOption) => onChange(selectedOption?.value ?? "")}
+      onBlur={onBlur}
       placeholder={
         isDisabled
           ? emptyMessage ?? "Select the previous field first"
@@ -120,15 +116,14 @@ function SelectField({
       isSearchable
       isDisabled={isDisabled || options.length === 0}
       menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+      menuPlacement="auto"
       menuPosition="fixed"
-      noOptionsMessage={() =>
-        emptyMessage ?? "No matches — try a different search"
-      }
+      noOptionsMessage={() => "No matches — try a different search"}
     />
   );
 }
 
-const CustomDropDown: React.FC<CustomDropDownProps> = ({
+function CustomDropDown<T extends FieldValues>({
   control,
   name,
   label,
@@ -136,37 +131,39 @@ const CustomDropDown: React.FC<CustomDropDownProps> = ({
   placeholder = "Type to search…",
   options,
   className = "",
-  errors,
   isClearable = false,
   isDisabled = false,
   emptyMessage,
-}) => {
-  const error = errors[name]?.message;
-
+  onValueChange,
+}: CustomDropDownProps<T>) {
   return (
-    <FormItem className="w-full min-w-0">
-      <FormLabel>{label}</FormLabel>
-      <FormControl>
-        <Controller
-          name={name}
-          control={control}
-          render={({ field }) => (
-            <SelectField
-              field={field}
-              name={name}
-              options={options}
-              placeholder={placeholder}
-              className={className}
-              isClearable={isClearable}
-              isDisabled={isDisabled}
-              emptyMessage={emptyMessage}
-            />
-          )}
-        />
-      </FormControl>
-      <FormDescription>{description}</FormDescription>
-      {error && <FormMessage>{error as string}</FormMessage>}
-    </FormItem>
+    <FormField
+      name={name}
+      control={control}
+      render={({ field }) => (
+        <FormItem className="w-full min-w-0">
+          <FormLabel>{label}</FormLabel>
+          <SelectField
+            value={field.value}
+            onChange={(value) => {
+              if (field.value === value) return;
+              field.onChange(value);
+              onValueChange?.(value);
+            }}
+            onBlur={field.onBlur}
+            inputRef={field.ref}
+            options={options}
+            placeholder={placeholder}
+            className={className}
+            isClearable={isClearable}
+            isDisabled={isDisabled}
+            emptyMessage={emptyMessage}
+          />
+          {description && <FormDescription>{description}</FormDescription>}
+          <FormMessage />
+        </FormItem>
+      )}
+    />
   );
 };
 

@@ -1,7 +1,8 @@
+import Image from "next/image";
 import { ApiError, apiFetch } from '@/lib/apiClient';
 import { savePrediction } from '@/lib/predictions';
 import { bodyFont } from '@/lib/fontsCustom';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { IoMdClose } from 'react-icons/io';
 import { Button } from '../ui/button';
@@ -47,93 +48,66 @@ function rejectionMessage(code: string): string {
 }
 
 const FileUpload: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
-  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [disableFileUpload, setDisableFileUpload] = useState<boolean>(false);
+  const [upload, setUpload] = useState<{ file: File; preview: string } | null>(null);
+  const readerRef = useRef<FileReader | null>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isOpen, setIsOpen] = useState(false);
   const [result, setResult] = useState<DiseaseResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const {
-    acceptedFiles,
-    fileRejections,
     getRootProps,
     getInputProps,
   } = useDropzone({
     accept: ACCEPTED_TYPES,
     maxSize: MAX_FILE_SIZE_BYTES,
     maxFiles: 1,
-    onDrop: (files) => {
-      const file = files[0];
-      if (!file) {
-        return;
-      }
+    disabled: isSubmitting,
+    onDropAccepted: ([file]) => {
+      readerRef.current?.abort();
+      setUpload(null);
 
       const validationError = validateFile(file);
       if (validationError) {
         setErrorMessage(validationError);
-        setImagePreviews([]);
-        setSelectedFile(null);
-        setDisableFileUpload(false);
         return;
       }
 
       setErrorMessage(null);
-      setSelectedFile(file);
       const reader = new FileReader();
-      reader.onloadend = () => {
-        if (reader.result) {
-          setImagePreviews([reader.result as string]);
+      readerRef.current = reader;
+      reader.onload = () => {
+        if (readerRef.current === reader && typeof reader.result === "string") {
+          setUpload({ file, preview: reader.result });
         }
       };
       reader.onerror = () => {
-        setErrorMessage('Could not read the selected image. Please try another file.');
+        if (readerRef.current === reader) {
+          setErrorMessage('Could not read the selected image. Please try another file.');
+        }
       };
       reader.readAsDataURL(file);
     },
-    onDropAccepted: () => {
-      setDisableFileUpload(true);
-    },
     onDropRejected: (rejections) => {
+      readerRef.current?.abort();
       const firstError = rejections[0]?.errors[0]?.code ?? 'file-invalid-type';
       setErrorMessage(rejectionMessage(firstError));
-      setImagePreviews([]);
-      setSelectedFile(null);
-      setDisableFileUpload(false);
+      setUpload(null);
     },
   });
 
-  useEffect(() => {
-    const handleBeforeUnload = () => {
-      setImagePreviews([]);
-      setDisableFileUpload(false);
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-    };
-  }, []);
+  useEffect(() => () => readerRef.current?.abort(), []);
 
   const handleRemoveImage = () => {
-    setImagePreviews([]);
-    setSelectedFile(null);
-    setDisableFileUpload(false);
+    readerRef.current?.abort();
+    setUpload(null);
     setErrorMessage(null);
   };
 
   const handleSubmit = async () => {
-    const file = selectedFile;
-    if (!file) {
-      setErrorMessage('Please select an image before submitting.');
-      return;
-    }
-
-    const validationError = validateFile(file);
-    if (validationError) {
-      setErrorMessage(validationError);
-      return;
-    }
+    if (!upload || isSubmitting) return;
+    const { file } = upload;
 
     setIsSubmitting(true);
     setErrorMessage(null);
@@ -146,6 +120,11 @@ const FileUpload: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
         method: 'POST',
         body: formData,
       });
+
+      if (!data?.prediction?.trim() || !Number.isFinite(data.confidence)) {
+        setErrorMessage('Could not read a disease result from the server response.');
+        return;
+      }
 
       setResult(data);
       setIsOpen(true);
@@ -166,24 +145,18 @@ const FileUpload: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
     }
   };
 
-  const dropzoneError =
-    fileRejections.length > 0
-      ? rejectionMessage(fileRejections[0]?.errors[0]?.code ?? 'file-invalid-type')
-      : null;
-
   return (
     <div className={embedded ? "" : `container mx-auto p-4 ${bodyFont.className}`}>
-            <Modal
+      <Modal
         isOpen={isOpen}
+        returnFocusRef={submitRef}
         onClose={() => setIsOpen(false)}
         component={
           <DiseaseResultCard
             onClose={() => setIsOpen(false)}
             data={result}
-            originalImage={imagePreviews[0] ?? null}
-            inputs={
-              selectedFile ? { fileName: selectedFile.name } : undefined
-            }
+            originalImage={upload?.preview}
+            inputs={upload ? { fileName: upload.file.name } : undefined}
           />
         }
       />
@@ -192,12 +165,14 @@ const FileUpload: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
       )}
       <div
         {...getRootProps({
+          role: 'button',
+          'aria-label': upload ? 'Replace leaf image' : 'Choose leaf image',
           className: `flex flex-col items-center justify-center w-full h-56 border-2 border-dashed rounded-2xl cursor-pointer bg-muted/50 hover:bg-muted ${
-            fileRejections.length > 0 || errorMessage ? 'border-destructive' : 'border-border'
-          } ${disableFileUpload ? 'opacity-50 cursor-not-allowed' : ''}`,
+            errorMessage ? 'border-destructive' : 'border-border'
+          } ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''}`,
         })}
       >
-        <input {...getInputProps()} disabled={disableFileUpload} />
+        <input {...getInputProps({ 'aria-label': 'Leaf photo' })} />
         <div className="flex flex-col items-center justify-center pt-5 pb-6">
           <svg
             className="w-8 h-8 mb-4 text-gray-500 dark:text-gray-400"
@@ -215,7 +190,7 @@ const FileUpload: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
             />
           </svg>
           <p className="mb-2 text-sm text-muted-foreground">
-            <span className="font-semibold text-foreground">Tap to upload</span> or drag a photo here
+            <span className="font-semibold text-foreground">{upload ? 'Replace image' : 'Tap to upload'}</span> or drag a photo here
           </p>
           <p className="text-xs text-muted-foreground">
             JPEG or PNG, up to 5 MB
@@ -223,53 +198,42 @@ const FileUpload: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
         </div>
       </div>
 
-      {(errorMessage || dropzoneError) && (
+      {errorMessage && (
         <div
           className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-destructive"
           role="alert"
         >
-          <p className="text-sm">{errorMessage ?? dropzoneError}</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-3 border-red-300 text-red-800 hover:bg-red-100"
-            onClick={handleSubmit}
-            disabled={isSubmitting || !selectedFile}
-          >
-            Retry
-          </Button>
+          <p className="text-sm">{errorMessage}</p>
         </div>
       )}
 
-      {imagePreviews.length > 0 && (
-      <div className="mt-4">
-        <h4 className="text-sm font-semibold text-muted-foreground">Preview</h4>
-        <div className="flex flex-wrap gap-4">
-          {imagePreviews.map((src, index) => (
-            <div key={index} className="relative inline-block">
-              <img
-                src={src}
-                alt={`Preview ${index}`}
-                className="w-32 h-32 object-cover border border-border rounded-xl"
-              />
-              <button
-                type="button"
-                onClick={handleRemoveImage}
-                className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label="Remove image"
-              >
-                <IoMdClose className="h-4 w-4" />
-              </button>
-            </div>
-          ))}
+      {upload && (
+        <div className="mt-4">
+          <h4 className="text-sm font-semibold text-muted-foreground">Preview</h4>
+          <div className="relative mt-2 inline-block">
+            <Image unoptimized width={128} height={128}
+              src={upload.preview}
+              alt="Leaf photo preview"
+              className="w-32 h-32 object-cover border border-border rounded-xl"
+            />
+            <button
+              type="button"
+              onClick={handleRemoveImage}
+              disabled={isSubmitting}
+              className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="Remove image"
+            >
+              <IoMdClose className="h-4 w-4" />
+            </button>
+          </div>
         </div>
-      </div>
       )}
       <Button
-        type="submit"
+        ref={submitRef}
+        type="button"
         className="mt-6 w-full"
         onClick={handleSubmit}
-        disabled={isSubmitting || !selectedFile}
+        disabled={isSubmitting || !upload}
       >
         {isSubmitting ? (
           <>

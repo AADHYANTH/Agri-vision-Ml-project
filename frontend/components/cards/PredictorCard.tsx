@@ -8,6 +8,7 @@ const PredictorCard = ({ data }: { data: PredictorToolCard }) => {
   return (
     <Link
       href={`/predictors/${data.predictorUrl}`}
+      aria-label={data.title}
       className="group block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <article
@@ -22,7 +23,7 @@ const PredictorCard = ({ data }: { data: PredictorToolCard }) => {
             alt=""
             src={data.imageUrl}
             fill
-            sizes="(max-width: 640px) 100vw, 50vw"
+            unoptimized
           />
         </div>
         <div className="flex flex-1 flex-col p-4">

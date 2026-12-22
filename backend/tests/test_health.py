@@ -18,7 +18,7 @@ def test_health_all_models_loaded(client):
 def test_health_degraded_when_models_missing(degraded_client):
     response = degraded_client.get("/health")
 
-    assert response.status_code == 200
+    assert response.status_code == 503
     body = response.json()
     assert body["status"] == "degraded"
     for state in body["models"].values():

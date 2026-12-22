@@ -2,6 +2,7 @@
 
 # OS
 .DS_Store
+._*
 Thumbs.db
 *.pem
 
@@ -16,9 +17,14 @@ Thumbs.db
 
 # Root npm accident (use frontend/package.json only)
 node_modules/
-package-lock.json
+/package-lock.json
 
-# Python caches at root
+# Virtual environments and caches
+.venv/
+.venv-*/
+env/
+venv/
+.swc/
 __pycache__/
 *.py[cod]
 .pytest_cache/

@@ -1,139 +1,100 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import prisma from "@/lib/prisma";
-import type { PredictionType } from "@/lib/predictions";
-import { PredictorType, Prisma } from "@prisma/client";
 
-const predictionTypeSchema = z.enum([
-  "RECOMMENDATION",
-  "YIELD",
-  "PRICE",
-  "DISEASE",
-]);
-
-const createPredictionSchema = z.object({
-  type: predictionTypeSchema,
-  values: z.record(z.string(), z.unknown()).optional().default({}),
-  result: z.record(z.string(), z.unknown()),
+const predictionType = z.enum(["RECOMMENDATION", "YIELD", "PRICE", "DISEASE"]);
+const predictionSchema = z.object({
+  type: predictionType,
+  values: z.record(z.string(), z.union([z.number(), z.string().max(512)])).default({}),
+  result: z.object({
+    prediction: z.union([z.number(), z.string().max(200), z.array(z.number()).length(1)]),
+    crop: z.string().max(200).optional(),
+    heatmap_image: z.base64().max(64000).nullable().optional(),
+    feature_importance: z.array(z.object({
+      feature: z.string().max(512),
+      importance: z.number().min(0).max(1),
+    })).max(250).nullable().optional(),
+  }),
   confidence: z.number().min(0).max(1).nullable().optional(),
-  name: z.string().optional(),
+  name: z.string().max(200).optional(),
+});
+const querySchema = z.object({
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+  type: predictionType.or(z.literal("ALL")).default("ALL"),
 });
 
-const predictorTypeMap: Record<PredictionType, PredictorType> = {
-  RECOMMENDATION: PredictorType.RECOMMENDATION,
-  YIELD: PredictorType.YIELD,
-  PRICE: PredictorType.PRICE,
-  DISEASE: PredictorType.DISEASE,
-};
+function historyOwner(request: NextRequest) {
+  // Only a digest of the browser's random access token is kept in Postgres.
+  const key = request.headers.get("x-history-key");
+  if (!key || !z.uuidv4().safeParse(key).success) return null;
+  return createHash("sha256").update(key).digest("hex");
+}
 
-async function getDemoUserId() {
-  const demoEmail = "demo@agrivision.local";
-  const existing = await prisma.user.findUnique({
-    where: { email: demoEmail },
-  });
-  if (existing) {
-    return existing.id;
-  }
-  const created = await prisma.user.create({
-    data: {
-      email: demoEmail,
-      password: "demo",
-    },
-  });
-  return created.id;
+function errorResponse(detail: string, status: number) {
+  return NextResponse.json({ detail }, { status });
 }
 
 export async function POST(request: NextRequest) {
-  const userId = await getDemoUserId();
+  const userId = historyOwner(request);
+  if (!userId) return errorResponse("Missing or invalid history key", 401);
+  if (request.headers.get("content-type")?.split(";")[0] !== "application/json") {
+    return errorResponse("Expected JSON", 415);
+  }
 
+  const raw = await request.text();
+  if (Buffer.byteLength(raw) > 128 * 1024) return errorResponse("Result too large", 413);
   try {
-    const body = await request.json();
-    const payload = createPredictionSchema.parse(body);
-
-    const prediction = await prisma.predictor.create({
-      data: {
-        userId,
-        type: predictorTypeMap[payload.type],
-        name: payload.name ?? payload.type,
-        values: payload.values as Prisma.InputJsonValue,
-        result: payload.result as Prisma.InputJsonValue,
-        confidence: payload.confidence ?? null,
-      },
-    });
-
-    return NextResponse.json(
-      {
-        id: prediction.id,
-        type: prediction.type,
-        createdAt: prediction.createdAt,
-      },
-      { status: 201 },
-    );
+    const payload = predictionSchema.parse(JSON.parse(raw));
+    const [, prediction] = await prisma.$transaction([
+      prisma.user.upsert({ where: { id: userId }, create: { id: userId }, update: { id: userId } }),
+      prisma.predictor.create({
+        data: {
+          userId,
+          type: payload.type,
+          name: payload.name ?? payload.type,
+          values: payload.values,
+          result: payload.result,
+          confidence: payload.confidence,
+        },
+        select: { id: true, type: true, createdAt: true },
+      }),
+    ]);
+    return NextResponse.json(prediction, { status: 201 });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ detail: error.errors }, { status: 422 });
+    if (error instanceof SyntaxError || error instanceof z.ZodError) {
+      return errorResponse("Invalid prediction data", 422);
     }
-
-    console.error("POST /api/predictions failed:", error);
-    return NextResponse.json(
-      { detail: "Failed to save prediction" },
-      { status: 500 },
-    );
+    return errorResponse("History storage is unavailable", 503);
   }
 }
 
 export async function GET(request: NextRequest) {
-  const userId = await getDemoUserId();
-
-  const { searchParams } = request.nextUrl;
-  const page = Math.max(1, Number(searchParams.get("page") ?? "1"));
-  const limit = Math.min(
-    50,
-    Math.max(1, Number(searchParams.get("limit") ?? "10")),
-  );
-  const typeParam = searchParams.get("type");
-
-  const where = {
-    userId,
-    ...(typeParam && typeParam !== "ALL"
-      ? { type: typeParam as PredictorType }
-      : {}),
-  };
+  const userId = historyOwner(request);
+  if (!userId) return errorResponse("Missing or invalid history key", 401);
+  const query = querySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
+  if (!query.success) return errorResponse("Invalid history filters", 422);
+  const { page, limit, type } = query.data;
+  const where = { userId, type: type === "ALL" ? undefined : type };
 
   try {
-    const [total, predictions] = await Promise.all([
+    const [total, predictions] = await prisma.$transaction([
       prisma.predictor.count({ where }),
       prisma.predictor.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        omit: { userId: true, updatedAt: true },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: (page - 1) * limit,
         take: limit,
       }),
     ]);
-
     return NextResponse.json({
-      predictions: predictions.map((item) => ({
-        id: item.id,
-        type: item.type,
-        name: item.name,
-        values: item.values,
-        result: item.result,
-        confidence: item.confidence,
-        createdAt: item.createdAt.toISOString(),
-      })),
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.max(1, Math.ceil(total / limit)),
-      },
-    });
-  } catch (error) {
-    console.error("GET /api/predictions failed:", error);
-    return NextResponse.json(
-      { detail: "Failed to load predictions" },
-      { status: 500 },
-    );
+      predictions,
+      pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+    }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return errorResponse("History storage is unavailable", 503);
   }
 }

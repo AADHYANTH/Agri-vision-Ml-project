@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils";
 import { bodyFont, displayFont } from "@/lib/fontsCustom";
-import img from "@/public/front_page_photo.jpg";
 import Image from "next/image";
 import HomePageMainHeader from "@/components/HomePageMainHeader";
 import HomeToolsSection from "@/components/HomeToolsSection";
@@ -16,11 +15,12 @@ export default async function Home() {
           <div className="relative mx-auto w-full max-w-xl">
             <div className="overflow-hidden rounded-2xl border border-border shadow-lg">
               <Image
-                width={600}
-                height={400}
+                width={808}
+                height={556}
                 priority
-                src={img}
-                alt="Farmer standing in a green field at sunrise"
+                unoptimized
+                src="/images/homepage-hero.jpg"
+                alt="Digital farming icons over a green crop field"
                 className="h-auto w-full object-cover"
               />
             </div>
@@ -37,7 +37,7 @@ export default async function Home() {
           </h2>
           <ol className="mt-10 space-y-6 text-left sm:mx-auto sm:max-w-lg">
             {[
-              "Sign in with your email.",
+              "Click Get started to explore the tools.",
               "Open the tool you need — crop, yield, price, or disease.",
               "Enter your details or upload a photo, then read your result.",
             ].map((step, i) => (

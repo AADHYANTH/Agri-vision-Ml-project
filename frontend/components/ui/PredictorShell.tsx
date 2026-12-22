@@ -1,3 +1,6 @@
+"use client";
+
+import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { bodyFont } from "@/lib/fontsCustom";
 import PageHeader from "./PageHeader";
@@ -20,6 +23,17 @@ export default function PredictorShell({
   children,
   className,
 }: PredictorShellProps) {
+  const [saveFailed, setSaveFailed] = useState(false);
+  useEffect(() => {
+    const onFailure = () => setSaveFailed(true);
+    const onStart = () => setSaveFailed(false);
+    window.addEventListener("agrivision:save-failed", onFailure);
+    window.addEventListener("agrivision:saving", onStart);
+    return () => {
+      window.removeEventListener("agrivision:save-failed", onFailure);
+      window.removeEventListener("agrivision:saving", onStart);
+    };
+  }, []);
   return (
     <section
       className={cn(
@@ -33,6 +47,7 @@ export default function PredictorShell({
         <InfoBanner title={bannerTitle}>{bannerContent}</InfoBanner>
       )}
       <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+        {saveFailed && <p role="alert">Could not save this result to history. Download the report to keep a copy.</p>}
         {children}
       </div>
     </section>

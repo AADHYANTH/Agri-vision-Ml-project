@@ -3,17 +3,18 @@ import { ReactNode } from "react";
 import {
   FormControl,
   FormDescription,
+  FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Controller, Control } from "react-hook-form";
+import type { Control, FieldPath, FieldValues } from "react-hook-form";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-interface CustomFormFieldProps {
-  control: Control<any>;
-  name: string;
+interface CustomFormFieldProps<T extends FieldValues> {
+  control: Control<T>;
+  name: FieldPath<T>;
   label: string;
   description?: string;
   placeholder?: string;
@@ -22,7 +23,7 @@ interface CustomFormFieldProps {
   className?: string;
 }
 
-const CustomFormField = ({
+function CustomFormField<T extends FieldValues>({
   control,
   name,
   label,
@@ -31,9 +32,9 @@ const CustomFormField = ({
   children,
   type,
   className = "",
-}: CustomFormFieldProps) => {
+}: CustomFormFieldProps<T>) {
   return (
-    <Controller
+    <FormField
       control={control}
       name={name}
       render={({ field, fieldState }) => (
@@ -45,10 +46,12 @@ const CustomFormField = ({
                 className={cn("w-full", className)}
                 placeholder={placeholder}
                 {...field}
+                value={field.value ?? ""}
+                step={type === "number" ? "any" : undefined}
                 type={type}
                 onChange={(e) =>
                   field.onChange(
-                    type === "number" ? Number(e.target.value) : e.target.value,
+                    type === "number" ? (e.target.value === "" ? undefined : e.target.valueAsNumber) : e.target.value,
                   )
                 }
               />

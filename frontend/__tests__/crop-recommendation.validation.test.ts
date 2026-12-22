@@ -16,6 +16,12 @@ describe("crop recommendation form validation", () => {
     expect(result.success).toBe(true);
   });
 
+  it("accepts realistic nitrogen readings up to 140 and rejects values above it", () => {
+    expect(cropRecommendationFormSchema.safeParse({ ...validPayload, Nitrogen: 90 }).success).toBe(true);
+    expect(cropRecommendationFormSchema.safeParse({ ...validPayload, Nitrogen: 140 }).success).toBe(true);
+    expect(cropRecommendationFormSchema.safeParse({ ...validPayload, Nitrogen: 141 }).success).toBe(false);
+  });
+
   it("rejects nitrogen below the allowed minimum", () => {
     const result = cropRecommendationFormSchema.safeParse({
       ...validPayload,

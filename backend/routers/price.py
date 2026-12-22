@@ -22,7 +22,7 @@ def _ensure_model_loaded() -> None:
 
 
 @router.post("/price", response_model=PriceResponse)
-async def predict_price_route(payload: PriceRequest) -> PriceResponse:
+def predict_price_route(payload: PriceRequest) -> PriceResponse:
     _ensure_model_loaded()
 
     try:
@@ -31,7 +31,7 @@ async def predict_price_route(payload: PriceRequest) -> PriceResponse:
         prediction = predict_price(artifact, payload)
 
         probabilities: dict[str, float] | None = None
-        confidence = 1.0
+        confidence = None
 
         if hasattr(model, "predict_proba"):
             from datetime import datetime

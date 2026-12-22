@@ -16,6 +16,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
+        suppressHydrationWarning
         className={`${bodyFont.variable} ${displayFont.variable} ${monoFont.variable} ${bodyFont.className} font-body`}
       >
         {children}

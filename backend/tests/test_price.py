@@ -7,7 +7,7 @@ def test_price_happy_path(client):
     assert response.status_code == 200
     body = response.json()
     assert body["prediction"] == 1250.0
-    assert body["confidence"] == 1.0
+    assert body["confidence"] is None
     assert body["feature_importance"] is not None
     assert body["feature_importance"][0]["feature"] == "Commodity"
 

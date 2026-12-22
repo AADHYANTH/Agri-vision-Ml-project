@@ -38,23 +38,16 @@ def unwrap_model(artifact: Any) -> tuple[Any, dict[str, Any] | None]:
     return artifact, None
 
 
-def predict_recommendation(artifact: Any, payload: RecommendRequest) -> int:
-    model, _bundle = unwrap_model(artifact)
-    features = np.array(
-        [
-            [
-                payload.Nitrogen,
-                payload.phosporous,
-                payload.Potassium,
-                payload.temperature,
-                payload.Humidity,
-                payload.PH,
-                payload.rainfall,
-            ]
-        ],
-        dtype=np.float32,
-    )
-    return int(model.predict(features)[0])
+def recommendation_features(payload: RecommendRequest) -> pd.DataFrame:
+    return pd.DataFrame([{
+        "N": payload.Nitrogen,
+        "P": payload.phosporous,
+        "K": payload.Potassium,
+        "temperature": payload.temperature,
+        "humidity": payload.Humidity,
+        "ph": payload.PH,
+        "rainfall": payload.rainfall,
+    }], dtype=np.float32)
 
 
 def predict_yield(artifact: Any, payload: YieldPredictRequest) -> list[float]:

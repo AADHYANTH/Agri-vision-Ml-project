@@ -22,7 +22,7 @@ def _ensure_model_loaded() -> None:
 
 
 @router.post("/yield", response_model=YieldPredictResponse)
-async def predict_yield_route(payload: YieldPredictRequest) -> YieldPredictResponse:
+def predict_yield_route(payload: YieldPredictRequest) -> YieldPredictResponse:
     _ensure_model_loaded()
 
     try:
@@ -30,7 +30,7 @@ async def predict_yield_route(payload: YieldPredictRequest) -> YieldPredictRespo
         prediction = predict_yield(artifact, payload)
 
         probabilities: dict[str, float] | None = None
-        confidence = 1.0
+        confidence = None
         model, _bundle = unwrap_model(artifact)
 
         if hasattr(model, "predict_proba"):

@@ -13,9 +13,12 @@ const Footer = () => {
               Ultimate Farmer Helper — crop, yield, price, and disease tools.
             </p>
           </div>
-          <p className="text-sm text-primary-foreground/70">
-            © {new Date().getFullYear()} AgriVision. All rights reserved.
-          </p>
+          <div className="text-sm text-primary-foreground/70 sm:text-right">
+            <p>© {new Date().getFullYear()} AgriVision. All rights reserved.</p>
+            <a href="/images/photo-credits.txt" className="mt-1 inline-block underline underline-offset-2">
+              Photo credits
+            </a>
+          </div>
         </div>
       </div>
     </footer>

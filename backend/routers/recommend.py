@@ -3,7 +3,7 @@ import logging
 import numpy as np
 from fastapi import APIRouter, HTTPException
 
-from core.inference import predict_recommendation, unwrap_model
+from core.inference import recommendation_features, unwrap_model
 from core.model_loader import get_crop_recommendation_model, get_feature_importance, get_model_states
 from schemas.common import FeatureImportanceItem
 from schemas.recommend import RecommendRequest, RecommendResponse
@@ -22,30 +22,19 @@ def _ensure_model_loaded() -> None:
 
 
 @router.post("/recommend", response_model=RecommendResponse)
-async def recommend_crop(payload: RecommendRequest) -> RecommendResponse:
+def recommend_crop(payload: RecommendRequest) -> RecommendResponse:
     _ensure_model_loaded()
 
     try:
         artifact = get_crop_recommendation_model()
-        model, _bundle = unwrap_model(artifact)
-        features = np.array(
-            [
-                [
-                    payload.Nitrogen,
-                    payload.phosporous,
-                    payload.Potassium,
-                    payload.temperature,
-                    payload.Humidity,
-                    payload.PH,
-                    payload.rainfall,
-                ]
-            ],
-            dtype=np.float32,
-        )
-        prediction = predict_recommendation(artifact, payload)
+        model, bundle = unwrap_model(artifact)
+        features = recommendation_features(payload)
+        prediction = int(model.predict(features)[0])
+        encoder = bundle.get("label_encoder") if bundle else None
+        crop = str(encoder.inverse_transform([prediction])[0]) if encoder is not None else None
 
         probabilities: dict[str, float] | None = None
-        confidence = 1.0
+        confidence = None
 
         if hasattr(model, "predict_proba"):
             proba = model.predict_proba(features)[0]
@@ -62,6 +51,7 @@ async def recommend_crop(payload: RecommendRequest) -> RecommendResponse:
 
         return RecommendResponse(
             prediction=prediction,
+            crop=crop,
             confidence=confidence,
             probabilities=probabilities,
             feature_importance=feature_importance,

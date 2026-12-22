@@ -6,7 +6,8 @@ const createJestConfig = nextJest({
 
 /** @type {import('jest').Config} */
 const customJestConfig = {
-  testEnvironment: "jest-environment-jsdom",
+  testEnvironment: "node",
+  testPathIgnorePatterns: ["/node_modules/", "/[.]_"],
   setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
   testMatch: ["**/__tests__/**/*.test.[jt]s?(x)"],
   moduleNameMapper: {

@@ -1,4 +1,5 @@
-import AuthForm from "./AuthForm";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { bodyFont, displayFont } from "@/lib/fontsCustom";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,9 @@ export default function HomePageMainHeader() {
         Four simple tools to help you choose crops, estimate yield, check market
         prices, and spot plant disease.
       </p>
-      <AuthForm />
+      <Button asChild size="lg" className="mt-6">
+        <Link href="/predictors">Get started</Link>
+      </Button>
     </div>
   );
 }

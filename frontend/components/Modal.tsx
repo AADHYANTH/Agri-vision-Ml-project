@@ -1,26 +1,41 @@
+"use client";
+
+import { useEffect, useRef, type RefObject } from "react";
+
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
-  component?: JSX.Element;
+  component?: React.ReactElement;
+  returnFocusRef: RefObject<HTMLElement | null>;
 }
 
-export const Modal = ({ isOpen, onClose, component }: ModalProps) => {
-  if (!isOpen) return null;
+export const Modal = ({ isOpen, onClose, component, returnFocusRef }: ModalProps) => {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isOpen && !dialog.open) dialog.showModal();
+    if (!isOpen && dialog.open) {
+      dialog.close();
+      returnFocusRef.current?.focus();
+    }
+  }, [isOpen, returnFocusRef]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-loam/50 p-4 backdrop-blur-sm"
-      role="presentation"
-      onClick={onClose}
-      onKeyDown={(e) => e.key === "Escape" && onClose()}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="result-card-title"
+      className="m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-2xl bg-transparent p-0 backdrop:bg-loam/50 backdrop:backdrop-blur-sm"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
-        role="presentation"
-      >
-        {component}
-      </div>
-    </div>
+      {isOpen && component}
+    </dialog>
   );
 };

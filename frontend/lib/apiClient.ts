@@ -1,4 +1,10 @@
-const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_TIMEOUT_MS = 30_000;
+
+function unavailableMessage(): string {
+  return process.env.NODE_ENV === "development"
+    ? "Could not reach the prediction service. Check that the FastAPI backend is running."
+    : "Could not reach the prediction service. Please try again.";
+}
 
 export class ApiError extends Error {
   status: number;
@@ -16,6 +22,8 @@ type ApiFetchOptions = Omit<RequestInit, "body"> & {
 };
 
 function getBaseUrl(): string {
+  if (process.env.NODE_ENV === "development") return "";
+
   const baseURL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
   return baseURL.replace(/\/$/, "");
 }
@@ -33,7 +41,10 @@ async function parseErrorMessage(response: Response): Promise<string> {
       return JSON.stringify(errorBody.detail);
     }
   } catch {
-    // Fall back to status text below.
+    // The local proxy may return a non-JSON response if the backend is offline.
+  }
+  if (process.env.NODE_ENV === "development" && response.status >= 500) {
+    return unavailableMessage();
   }
   return response.statusText || "Request failed";
 }
@@ -82,6 +93,9 @@ export async function apiFetch<T>(
     }
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new ApiError(0, "Request timed out");
+    }
+    if (error instanceof TypeError) {
+      throw new ApiError(0, unavailableMessage());
     }
     throw error;
   } finally {

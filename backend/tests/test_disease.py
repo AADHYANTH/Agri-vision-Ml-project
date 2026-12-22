@@ -42,3 +42,23 @@ def test_disease_validation_missing_file(client):
 
     assert response.status_code == 422
     assert "detail" in response.json()
+
+
+def test_training_pixel_range_and_rgb_order():
+    import cv2
+    from routers.disease import _preprocess_image
+
+    pixels = np.full((128, 128, 3), (5, 80, 200), dtype=np.uint8)
+    batch, rgb = _preprocess_image(cv2.imencode(".png", pixels)[1].tobytes())
+    assert batch.shape == (1, 64, 64, 3)
+    assert batch.dtype == np.float32
+    assert batch[0, 0, 0].tolist() == [200, 80, 5]
+    np.testing.assert_array_equal(batch[0], rgb)
+
+
+def test_invalid_png(client):
+    response = client.post(
+        "/api/disease",
+        files={"file": ("leaf.png", b"bad image", "image/png")},
+    )
+    assert response.status_code == 422

@@ -1,0 +1,14 @@
+AgriVision tool photo credits
+
+Crop recommendation: "Carica papaya seedlings" by Ksd5 (Siddharth Patil), CC0 1.0.
+Source: https://commons.wikimedia.org/wiki/File:Carica_papaya_seedlings.jpg
+License: https://creativecommons.org/publicdomain/zero/1.0/
+
+Yield estimate: "Wheat harvest on the Palouse" by USDA Agricultural Research Service, public domain.
+Source: https://commons.wikimedia.org/wiki/File:Wheat_harvest_on_the_Palouse.jpg
+
+Plant disease check: "Early blight on tomato leaves" by Dwight Sipler, CC BY 2.0.
+Source: https://commons.wikimedia.org/wiki/File:Early_blight_on_tomato_leaves_(7871930010).jpg
+License: https://creativecommons.org/licenses/by/2.0/
+
+The photos were resized for web use and may be cropped to fit the cards.

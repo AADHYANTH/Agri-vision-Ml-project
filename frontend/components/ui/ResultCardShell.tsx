@@ -22,12 +22,10 @@ export default function ResultCardShell({
   return (
     <div
       className={cn(
-        "w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-xl sm:p-6",
+        "w-full rounded-2xl border border-border bg-card p-5 shadow-xl sm:p-6",
         bodyFont.className,
         className,
       )}
-      role="dialog"
-      aria-labelledby="result-card-title"
     >
       <div className="mb-4 flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">

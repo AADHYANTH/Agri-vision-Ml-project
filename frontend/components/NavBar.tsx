@@ -7,7 +7,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AiOutlineClose, AiOutlineMenu } from "react-icons/ai";
 import Image from "next/image";
-import logo from "@/public/AgriVisionLogojpg.jpg";
 import { Button } from "./ui/button";
 
 const navItems = [
@@ -31,7 +30,14 @@ const Navbar = () => {
           href="/predictors"
           className="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
         >
-          <Image src={logo} width={44} height={44} alt="AgriVision logo" className="rounded-lg" />
+          <Image
+            src="/images/agrivision-logo.jpg"
+            width={44}
+            height={44}
+            alt="AgriVision logo"
+            className="rounded-lg"
+            unoptimized
+          />
           <span className="hidden font-display text-lg font-semibold sm:inline">AgriVision</span>
         </Link>
 

@@ -4,7 +4,7 @@ from schemas.common import FeatureImportanceItem
 
 
 class RecommendRequest(BaseModel):
-    Nitrogen: float = Field(ge=0, le=5)
+    Nitrogen: float = Field(ge=0, le=140)
     Potassium: float = Field(ge=5, le=205)
     phosporous: float = Field(ge=5, le=145)
     temperature: float = Field(ge=0, le=100)
@@ -15,6 +15,7 @@ class RecommendRequest(BaseModel):
 
 class RecommendResponse(BaseModel):
     prediction: int
-    confidence: float = Field(ge=0, le=1)
+    crop: str | None = None
+    confidence: float | None = Field(default=None, ge=0, le=1)
     probabilities: dict[str, float] | None = None
     feature_importance: list[FeatureImportanceItem] | None = None

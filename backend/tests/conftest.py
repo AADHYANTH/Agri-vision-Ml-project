@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import io
+import cv2
 import sys
 from collections.abc import Generator
 from typing import Any
@@ -11,29 +11,28 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
 
-# Stub TensorFlow / OpenCV before application modules import gradcam or tf_keras.
-for _module_name in ("tensorflow", "tf_keras", "cv2"):
+# Stub TensorFlow before application modules import gradcam or tf_keras.
+for _module_name in ("tensorflow", "tf_keras"):
     sys.modules.setdefault(_module_name, MagicMock())
 
 from core import model_loader  # noqa: E402
 
 
 def _mock_recommend_artifact() -> dict[str, Any]:
-    model = MagicMock()
+    model = MagicMock(spec=["predict"])
     model.predict.return_value = np.array([2])
     return {"model": model}
 
 
 def _mock_yield_artifact() -> dict[str, Any]:
-    model = MagicMock()
+    model = MagicMock(spec=["predict"])
     model.predict.return_value = np.array([3.5])
     return {"model": model}
 
 
 def _mock_price_artifact() -> dict[str, Any]:
-    model = MagicMock()
+    model = MagicMock(spec=["predict"])
     model.predict.return_value = np.array([1250.0])
     return {"model": model}
 
@@ -81,9 +80,8 @@ def fake_load_all_models(_model_dir: str) -> dict[str, model_loader.ModelState]:
 
 
 def make_png_bytes(size: tuple[int, int] = (64, 64)) -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", size, color="green").save(buffer, format="PNG")
-    return buffer.getvalue()
+    pixels = np.full((*size, 3), (0, 128, 0), dtype=np.uint8)
+    return cv2.imencode(".png", pixels)[1].tobytes()
 
 
 VALID_RECOMMEND_PAYLOAD = {

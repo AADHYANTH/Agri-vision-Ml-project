@@ -18,46 +18,33 @@ INDEX_PATH = FRONTEND_CONSTANTS / "priceFilterIndex.json"
 
 CATEGORICAL_COLUMNS = ["State", "District", "Market", "Commodity", "Variety", "Grade"]
 
+Varieties = dict[str, list[str]]
+Commodities = dict[str, Varieties]
+Markets = dict[str, Commodities]
+Districts = dict[str, Markets]
+PriceIndex = dict[str, Districts]
 
-def build_from_csv(csv_path: Path) -> tuple[dict[str, list[str]], dict[str, object]]:
-    df = pd.read_csv(csv_path)
+
+def build_from_csv(csv_path: Path) -> tuple[dict[str, list[str]], PriceIndex]:
+    df = pd.read_csv(csv_path, dtype=str, keep_default_na=False)
     missing = [column for column in CATEGORICAL_COLUMNS if column not in df.columns]
     if missing:
         raise ValueError(f"CSV is missing required columns: {missing}")
 
-    for column in CATEGORICAL_COLUMNS:
-        df[column] = df[column].astype(str).str.strip()
+    rows = df[CATEGORICAL_COLUMNS].apply(lambda column: column.str.strip())
+    rows = rows[(rows != "").all(axis=1)].drop_duplicates().sort_values(CATEGORICAL_COLUMNS)
 
     flat_options = {
-        column: sorted(df[column].unique().tolist()) for column in CATEGORICAL_COLUMNS
+        column: sorted(rows[column].unique().tolist()) for column in CATEGORICAL_COLUMNS
     }
 
-    filter_index = {
-        "districtsByState": (
-            df.groupby("State")["District"]
-            .apply(lambda values: sorted(values.unique().tolist()))
-            .to_dict()
-        ),
-        "marketsByStateDistrict": {
-            f"{state}|{district}": sorted(group["Market"].unique().tolist())
-            for (state, district), group in df.groupby(["State", "District"])
-        },
-        "commoditiesByState": (
-            df.groupby("State")["Commodity"]
-            .apply(lambda values: sorted(values.unique().tolist()))
-            .to_dict()
-        ),
-        "varietiesByStateCommodity": {
-            f"{state}|{commodity}": sorted(group["Variety"].unique().tolist())
-            for (state, commodity), group in df.groupby(["State", "Commodity"])
-        },
-        "gradesByStateCommodityVariety": {
-            f"{state}|{commodity}|{variety}": sorted(group["Grade"].unique().tolist())
-            for (state, commodity, variety), group in df.groupby(
-                ["State", "Commodity", "Variety"]
-            )
-        },
-    }
+    filter_index: PriceIndex = {}
+    for state, district, market, commodity, variety, grade in rows.itertuples(index=False, name=None):
+        state_entries = filter_index.setdefault(state, {})
+        district_entries = state_entries.setdefault(district, {})
+        market_entries = district_entries.setdefault(market, {})
+        commodity_entries = market_entries.setdefault(commodity, {})
+        commodity_entries.setdefault(variety, []).append(grade)
 
     return flat_options, filter_index
 

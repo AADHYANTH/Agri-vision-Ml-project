@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 
 # Legacy .h5 models use scoped layer names (e.g. conv1/conv) that Keras 3 rejects.
@@ -13,6 +14,7 @@ from typing import Any
 
 import joblib
 
+from core.config import BACKEND_DIR
 from core.feature_importance import extract_feature_importance
 
 logger = logging.getLogger(__name__)
@@ -62,7 +64,7 @@ def all_models_loaded() -> bool:
 
 
 def _resolve_model_path(model_dir: str, filename: str) -> Path:
-    path = Path(model_dir) / filename
+    path = BACKEND_DIR / model_dir / filename
     if not path.is_file():
         raise ModelFileNotFoundError(
             f"Model file not found: {path.resolve()}. "
@@ -80,7 +82,18 @@ def _load_keras_model(model_dir: str, filename: str) -> Any:
     path = _resolve_model_path(model_dir, filename)
     from tf_keras.models import load_model
 
-    return load_model(path, compile=False)
+    model = load_model(path, compile=False)
+    # Keras inferred alphabetical directory order from the original training set.
+    labels = json.loads(path.with_name("disease_labels.json").read_text(encoding="utf-8"))
+    if (
+        not isinstance(labels, list)
+        or len(labels) != model.output_shape[-1]
+        or not all(isinstance(label, str) and label.strip() for label in labels)
+        or len(set(labels)) != len(labels)
+    ):
+        raise ValueError("Expected one unique disease label per model output.")
+    model.class_names = labels
+    return model
 
 
 def _set_model_state(name: str, *, model: Any | None = None, error: str | None = None) -> None:
@@ -105,6 +118,7 @@ def get_feature_importance(name: str) -> list[dict[str, float | str]] | None:
 
 def load_all_models(model_dir: str) -> dict[str, ModelState]:
     """Load all model artifacts once. Missing files are recorded, not fatal."""
+    _feature_importance_cache.clear()
     loaders = {
         "crop_recommendation": lambda: _load_joblib_model(model_dir, CROP_RECOMMENDATION_FILENAME),
         "crop_yield": lambda: _load_joblib_model(model_dir, CROP_YIELD_FILENAME),

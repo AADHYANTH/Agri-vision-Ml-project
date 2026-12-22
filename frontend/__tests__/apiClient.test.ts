@@ -5,7 +5,11 @@ describe("apiFetch", () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
-    process.env.NEXT_PUBLIC_API_URL = "http://api.test";
+    jest.replaceProperty(process, "env", {
+      ...process.env,
+      NODE_ENV: "production",
+      NEXT_PUBLIC_API_URL: "http://api.test/",
+    });
   });
 
   afterEach(() => {
@@ -33,6 +37,43 @@ describe("apiFetch", () => {
         method: "POST",
         body: JSON.stringify({ Nitrogen: 2 }),
       }),
+    );
+  });
+
+  it("uses the same-origin proxy in development even with an API origin configured", async () => {
+    jest.replaceProperty(process, "env", { ...process.env, NODE_ENV: "development" });
+    global.fetch = jest.fn().mockResolvedValue(
+      Response.json({ prediction: 1250 }),
+    );
+
+    await expect(apiFetch("/api/price", { method: "POST" })).resolves.toEqual({
+      prediction: 1250,
+    });
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/price",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("explains how to recover from a local proxy failure", async () => {
+    jest.replaceProperty(process, "env", { ...process.env, NODE_ENV: "development" });
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response("Internal Server Error", { status: 500 }),
+    );
+
+    await expect(apiFetch("/api/recommend")).rejects.toEqual(
+      new ApiError(
+        500,
+        "Could not reach the prediction service. Check that the FastAPI backend is running.",
+      ),
+    );
+  });
+
+  it("reports a network failure as an API error", async () => {
+    global.fetch = jest.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(apiFetch("/api/recommend")).rejects.toEqual(
+      new ApiError(0, "Could not reach the prediction service. Please try again."),
     );
   });
 

@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import PredictorShell from "@/components/ui/PredictorShell";
 import { ApiError, apiFetch } from "@/lib/apiClient";
 import { savePrediction } from "@/lib/predictions";
@@ -17,14 +17,26 @@ import YieldResultCard from "@/components/cards/YieldResultCard";
 import type { FeatureImportanceItem } from "@/components/charts/FeatureImportanceChart";
 import { applyQuickYieldDefaults } from "@/lib/yieldDefaults";
 
-const formSchema = z.object({
+const baseSchema = z.object({
   Crop: z.string().min(1, "Please select a crop"),
   Season: z.string().min(1, "Please select a season"),
   State: z.string().min(1, "Please select a state"),
-  Area: z.coerce.number().positive("Enter your farm area in hectares"),
-  Production: z.coerce.number().min(0).optional(),
-  Fertilizer: z.coerce.number().min(0).optional(),
-  Pesticide: z.coerce.number().min(0).optional(),
+  Area: z.number().positive("Enter your farm area in hectares"),
+});
+
+const farmDataSchema = z.object({
+  Production: z.number({ error: "Enter your total production in tonnes." })
+    .positive("Production must be greater than zero."),
+  Fertilizer: z.number({ error: "Enter the fertilizer amount used on your farm." })
+    .min(0, "Fertilizer cannot be negative."),
+  Pesticide: z.number({ error: "Enter the pesticide amount used on your farm." })
+    .min(0, "Pesticide cannot be negative."),
+});
+
+const formSchema = baseSchema.extend({
+  Production: z.number().optional(),
+  Fertilizer: z.number().optional(),
+  Pesticide: z.number().optional(),
 });
 
 type YieldFormInput = z.infer<typeof formSchema>;
@@ -35,6 +47,9 @@ const Page = () => {
     resolver: zodResolver(formSchema),
     mode: "onChange",
     defaultValues: {
+      Crop: "",
+      Season: "",
+      State: "",
       Area: 1,
     },
   });
@@ -44,55 +59,62 @@ const Page = () => {
   const [confidence, setConfidence] = useState<number | null>(null);
   const [unavailableMessage, setUnavailableMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const { handleSubmit, formState: { isSubmitting, errors }, clearErrors } = form;
+  const { handleSubmit, formState: { isSubmitting }, clearErrors } = form;
   const [isOpen, setIsOpen] = useState(false);
+  const submitRef = useRef<HTMLButtonElement>(null);
 
   function toggleAdvancedMode() {
     const next = !advancedMode;
     setAdvancedMode(next);
     clearErrors(["Production", "Fertilizer", "Pesticide"]);
+    setErrorMessage(null);
   }
 
   async function onSubmit(values: YieldFormInput) {
     setErrorMessage(null);
     setUnavailableMessage(null);
 
-    if (advancedMode) {
-      if (!values.Production || values.Production <= 0) {
-        setErrorMessage("Enter your total production in tonnes.");
-        return;
+    const { Crop, Season, State, Area } = values;
+    const base = { Crop, Season, State, Area };
+    const farm = advancedMode ? farmDataSchema.safeParse(values) : undefined;
+    if (farm && !farm.success) {
+      const { Production, Fertilizer, Pesticide } = z.flattenError(farm.error).fieldErrors;
+      const fields = { Production, Fertilizer, Pesticide };
+      let focus = true;
+      for (const field of ["Production", "Fertilizer", "Pesticide"] as const) {
+        const message = fields[field]?.[0];
+        if (message) {
+          form.setError(field, { type: "validate", message }, { shouldFocus: focus });
+          focus = false;
+        }
       }
-      if (values.Fertilizer == null || values.Fertilizer < 0) {
-        setErrorMessage("Enter the fertilizer amount used on your farm.");
-        return;
-      }
-      if (values.Pesticide == null || values.Pesticide < 0) {
-        setErrorMessage("Enter the pesticide amount used on your farm.");
-        return;
-      }
+      setErrorMessage("Check the highlighted farm data fields.");
+      return;
     }
 
-    const payload = applyQuickYieldDefaults(values);
+    const payload = farm ? { ...base, ...farm.data } : applyQuickYieldDefaults(base);
 
     try {
       const response = await apiFetch<{
         prediction: number[];
-        confidence?: number;
+        confidence?: number | null;
         feature_importance?: FeatureImportanceItem[];
       }>("/api/yield", {
         method: "POST",
         body: payload,
       });
 
-      const prediction = response?.prediction ?? [];
+      const prediction = response?.prediction;
+      if (!Array.isArray(prediction) || !Number.isFinite(prediction[0])) {
+        setErrorMessage("Could not read a yield estimate from the server response.");
+        return;
+      }
       const primaryYield = prediction[0];
 
-      if (
-        prediction.length === 0 ||
-        primaryYield == null ||
-        !Number.isFinite(primaryYield) ||
-        primaryYield <= 0
-      ) {
+      if (primaryYield <= 0) {
+        setData([]);
+        setFeatureImportance([]);
+        setConfidence(null);
         setUnavailableMessage(
           "No reliable yield estimate is available for this crop, season, and state combination. Try a different season or use advanced mode with your own farm figures.",
         );
@@ -136,6 +158,7 @@ const Page = () => {
     <>
       <Modal
         isOpen={isOpen}
+        returnFocusRef={submitRef}
         onClose={() => setIsOpen(false)}
         component={
           <YieldResultCard
@@ -194,7 +217,6 @@ const Page = () => {
               description="What you are growing"
               placeholder="Search crops…"
               options={crop_labels}
-              errors={errors}
             />
             <CustomDropDown
               control={form.control}
@@ -203,7 +225,6 @@ const Page = () => {
               description="Growing season (Kharif, Rabi, etc.)"
               placeholder="Search seasons…"
               options={season_labels}
-              errors={errors}
             />
             <CustomDropDown
               control={form.control}
@@ -212,7 +233,6 @@ const Page = () => {
               description="Where the crop is grown"
               placeholder="Search states…"
               options={state_labels}
-              errors={errors}
             />
             <CustomFormField
               control={form.control}
@@ -269,7 +289,7 @@ const Page = () => {
               </div>
             )}
 
-            <Button type="submit" disabled={isSubmitting} className="w-full">
+            <Button ref={submitRef} type="submit" disabled={isSubmitting} className="w-full">
               {isSubmitting ? (
                 <>
                   <Spinner className="mr-2" />

@@ -6,11 +6,7 @@ import { bodyFont, displayFont, monoFont } from "@/lib/fontsCustom";
 import type { PredictionRecord, PredictionType } from "@/lib/predictions";
 import { reportFromPredictionRecord } from "@/lib/pdfReport";
 import DownloadPdfReportButton from "@/components/DownloadPdfReportButton";
-import {
-  CircularProgressbar,
-  buildStyles,
-} from "react-circular-progressbar";
-import "react-circular-progressbar/dist/styles.css";
+import ConfidenceRing from "@/components/ui/ConfidenceRing";
 
 const TYPE_LABELS: Record<PredictionType, string> = {
   RECOMMENDATION: "Crop recommendation",
@@ -81,16 +77,7 @@ const PredictionHistoryCard: React.FC<PredictionHistoryCardProps> = ({
         </div>
         {confidencePercent != null && (
           <div className="h-14 w-14">
-            <CircularProgressbar
-              value={confidencePercent}
-              text={`${confidencePercent}%`}
-              styles={buildStyles({
-                textSize: "24px",
-                pathColor: "#2D5A42",
-                textColor: "#2C2419",
-                trailColor: "#E4EBE6",
-              })}
-            />
+            <ConfidenceRing percent={confidencePercent} />
           </div>
         )}
       </div>

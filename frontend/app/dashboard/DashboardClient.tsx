@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 import PredictionHistoryCard from "@/components/cards/PredictionHistoryCard";
 import PageHeader from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/button";
 import { bodyFont } from "@/lib/fontsCustom";
-import type { PredictionType, PredictionsPage } from "@/lib/predictions";
+import { browserHistoryOnly, loadHistory, type PredictionType, type PredictionsPage } from "@/lib/predictions";
 import { cn } from "@/lib/utils";
 
 const FILTERS: Array<{ label: string; value: "ALL" | PredictionType }> = [
@@ -25,47 +25,36 @@ export default function DashboardClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadPredictions = useCallback(async () => {
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    loadHistory(page, filter)
+      .then((results) => {
+        if (active) setData(results);
+      })
+      .catch(() => {
+        if (active) setError("Could not load your past results. Please try again.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [filter, page, retry]);
+
+  function refresh() {
     setLoading(true);
     setError(null);
-
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: "10",
-      });
-
-      if (filter !== "ALL") {
-        params.set("type", filter);
-      }
-
-      const response = await fetch(`/api/predictions?${params.toString()}`);
-
-      if (!response.ok) {
-        throw new Error("Failed to load prediction history");
-      }
-
-      const payload = (await response.json()) as PredictionsPage;
-      setData(payload);
-    } catch (fetchError) {
-      console.error(fetchError);
-      setError("Could not load your past results. Please try again.");
-      setData(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [filter, page]);
-
-  useEffect(() => {
-    void loadPredictions();
-  }, [loadPredictions]);
+    setRetry(current => current + 1);
+  }
 
   return (
     <section className={cn("mx-auto max-w-3xl space-y-6", bodyFont.className)}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHeader
           title="Your past results"
-          subtitle="Every crop, yield, price, and disease check you have saved appears here."
+          subtitle={browserHistoryOnly
+            ? "Your last 50 results are stored in this browser."
+            : "This history is linked to this browser. Clearing site data removes access."}
           className="mb-0"
         />
         <Button asChild variant="outline" className="shrink-0">
@@ -81,6 +70,7 @@ export default function DashboardClient() {
             size="sm"
             variant={filter === item.value ? "default" : "outline"}
             onClick={() => {
+              refresh();
               setFilter(item.value);
               setPage(1);
             }}
@@ -108,7 +98,7 @@ export default function DashboardClient() {
             type="button"
             variant="outline"
             className="mt-3"
-            onClick={() => void loadPredictions()}
+            onClick={() => refresh()}
           >
             Try again
           </Button>
@@ -148,7 +138,7 @@ export default function DashboardClient() {
                 variant="outline"
                 size="sm"
                 disabled={page <= 1}
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                onClick={() => { refresh(); setPage(page - 1); }}
               >
                 Previous
               </Button>
@@ -157,7 +147,7 @@ export default function DashboardClient() {
                 variant="outline"
                 size="sm"
                 disabled={page >= data.pagination.totalPages}
-                onClick={() => setPage((current) => current + 1)}
+                onClick={() => { refresh(); setPage(page + 1); }}
               >
                 Next
               </Button>

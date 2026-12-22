@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import base64
-import io
+from functools import lru_cache
 
 import cv2
 import numpy as np
 import tensorflow as tf
-from PIL import Image
 
 
+@lru_cache(maxsize=1)
 def _build_grad_model(model):
     """Grad-CAM on the DenseNet121 backbone output (final spatial feature map).
 
@@ -59,7 +59,7 @@ def generate_gradcam_overlay(
     heatmap_rgb = cv2.cvtColor(heatmap_color, cv2.COLOR_BGR2RGB)
 
     overlay = cv2.addWeighted(original_rgb, 0.55, heatmap_rgb, 0.45, 0)
-    image = Image.fromarray(overlay)
-    buffer = io.BytesIO()
-    image.save(buffer, format="PNG")
-    return base64.b64encode(buffer.getvalue()).decode("ascii")
+    ok, png = cv2.imencode(".png", cv2.cvtColor(overlay, cv2.COLOR_RGB2BGR))
+    if not ok:
+        raise ValueError("Could not encode Grad-CAM image.")
+    return base64.b64encode(png).decode("ascii")

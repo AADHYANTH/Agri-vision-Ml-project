@@ -15,6 +15,6 @@ class YieldPredictRequest(BaseModel):
 
 class YieldPredictResponse(BaseModel):
     prediction: list[float]
-    confidence: float = Field(ge=0, le=1)
+    confidence: float | None = Field(default=None, ge=0, le=1)
     probabilities: dict[str, float] | None = None
     feature_importance: list[FeatureImportanceItem] | None = None
