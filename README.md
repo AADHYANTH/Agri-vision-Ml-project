@@ -1,148 +1,125 @@
-# AgriVision
 
-AgriVision is a full-stack machine learning application designed to help farmers make informed crop, yield, market price, and plant disease decisions. It combines an interactive Next.js interface with a Python inference API.
+# 🌾 AgriVision — ML-Powered Farming Decisions for Indian Farmers
+
+**Crop recommendation, yield estimation, mandi price prediction, and plant disease detection — four machine-learning models in one full-stack web app.**
+
+[![Live Demo](https://img.shields.io/badge/▶_Live_Demo-agrivision--aadhyanth.vercel.app-2ea44f?style=for-the-badge)](https://agrivision-aadhyanth.vercel.app/)
+[![GitHub stars](https://img.shields.io/github/stars/AADHYANTH/Agri-vision-Ml-project?style=for-the-badge)](https://github.com/AADHYANTH/Agri-vision-Ml-project/stargazers)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.11-009688?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
+[![TensorFlow](https://img.shields.io/badge/TensorFlow-DenseNet121-FF6F00?style=for-the-badge&logo=tensorflow)](https://www.tensorflow.org/)
+[![CI](https://img.shields.io/github/actions/workflow/status/AADHYANTH/Agri-vision-Ml-project/ci.yml?style=for-the-badge&label=CI)](https://github.com/AADHYANTH/Agri-vision-Ml-project/actions)
+
+> **Try it now, no signup:** https://agrivision-aadhyanth.vercel.app/
+
+![AgriVision home page](https://agrivision-aadhyanth.vercel.app/images/homepage-hero.jpg)
+
+---
+
+## Why AgriVision?
+
+A farmer's season is decided by four questions: *What should I plant? How much will I harvest? What price will I get at the mandi? Is my crop sick?* AgriVision answers all four with trained ML models behind a simple web interface — built for Indian farming conditions (mandi prices in ₹/quintal, soil and rainfall inputs a farmer actually knows).
 
 ## Features
 
-- **Crop recommendation** — suggests a crop using soil nutrients, pH, temperature, humidity, and rainfall.
-- **Crop yield estimation** — estimates yield in tonnes per hectare using crop, season, region, and farm inputs.
-- **Mandi price prediction** — estimates market prices in Indian rupees per quintal.
-- **Plant disease detection** — identifies one of 38 plant disease or healthy-leaf categories from a JPEG or PNG image and visualizes influential regions using Grad-CAM.
-- **Prediction history** — maintains separate histories for individual browsers using PostgreSQL and Prisma, with browser storage available during local development.
-- **PDF reports** — exports prediction results, available explanations, and disease heatmaps.
+- 🌱 **Crop recommendation** — suggests a crop from soil NPK, pH, temperature, humidity, and rainfall.
+- 📈 **Yield estimation** — estimates harvest in tonnes/hectare from crop, season, region, and farm inputs.
+- 💰 **Mandi price prediction** — estimates market price in ₹ per quintal.
+- 🍃 **Plant disease detection** — classifies a leaf photo into 38 disease/healthy categories (DenseNet121 transfer learning, ~87k augmented training images) with **Grad-CAM heatmaps** showing *where* the model sees disease.
+- 🗂️ **Prediction history** — per-browser history stored in PostgreSQL via Prisma.
+- 📄 **PDF reports** — export any prediction, its explanation, and the disease heatmap.
 
-## Technology stack
 
-The versions below reflect the current pinned backend requirements and frontend lockfile.
+## Demo walkthrough (2 minutes)
 
-| Layer | Technologies |
-| --- | --- |
-| Frontend | Node.js 22, Next.js 16.5.3, React 19.3.1, TypeScript 5.9, Tailwind CSS 3.4 |
-| API | Python 3.11, FastAPI 0.168.4, Uvicorn 0.58.0, Pydantic 2.14.4 |
-| Machine learning | scikit-learn 1.6.1, TensorFlow 2.21.0, tf-keras 2.21.0, Joblib 1.5.3 |
-| Data processing | NumPy 2.2.6, pandas 2.3.3, SciPy 1.15.3, OpenCV 4.12.0.88 |
-| Database | PostgreSQL, Prisma 6.19.3, Neon-compatible connection pooling |
-| Validation and reporting | Zod 4.6.7, React Hook Form, jsPDF 4.2.1 |
-| Testing and deployment | Jest 30, pytest 9.2.0, ESLint 9, Docker, GitHub Actions, Vercel (deployment target) |
-
-The application uses the original trained model artifacts with compatible library versions. The disease inference pipeline now matches the training image preprocessing and includes the original class mapping. Regression outputs report estimates without an artificial confidence percentage.
+1. Open the [live demo](https://agrivision-aadhyanth.vercel.app/) → **Get started**.
+2. **Crop recommendation:** enter soil values (try N=90, P=42, K=43, pH=6.5, temp=21°C, humidity=82%, rainfall=203mm) → get a crop suggestion.
+3. **Plant disease check:** upload any leaf photo (JPEG/PNG) → get the predicted category plus a Grad-CAM heatmap.
+4. **Yield / Price:** pick a crop and season → get estimates.
+5. Download the **PDF report** for any result.
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    U[Browser] --> F[Next.js frontend]
-    F --> A[FastAPI inference API]
-    F --> P[Prisma history API]
-    P --> D[(PostgreSQL / Neon)]
-    A --> M[Four trained ML models]
+```
+Browser ──► Next.js 16 frontend (React 19, TypeScript, Tailwind)
+              ├──► FastAPI inference API (Python 3.11) ──► 4 trained ML models
+              └──► Prisma history API ──► PostgreSQL (Neon)
 ```
 
-```text
-frontend/           Next.js app, prediction forms, dashboard and Prisma migrations
-backend/            FastAPI routes, inference, feature importance and Grad-CAM
-backend/models/     Trained artifacts and disease label mapping
-.github/workflows/  Continuous integration
-```
+| Layer | Technologies |
+|---|---|
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS |
+| API | Python 3.11, FastAPI, Uvicorn, Pydantic |
+| ML | scikit-learn, TensorFlow/Keras (DenseNet121), OpenCV, Grad-CAM |
+| Database | PostgreSQL + Prisma |
+| Quality | Jest, pytest, Playwright e2e, ESLint, Docker, GitHub Actions CI |
+| Hosting | Vercel (frontend + API container), Neon (PostgreSQL) |
 
-## Trained models
+## Models
 
-Place the following four binary artifacts in `backend/models/` before starting the backend or building its Docker image.
+| Model | Task | Approach | Training data |
+|---|---|---|---|
+| Crop recommendation | Classification | scikit-learn | |
+| Yield estimation | Regression | scikit-learn | |
+| Mandi price | Regression | scikit-learn | |
+| Disease detection | Image classification, 38 classes | DenseNet121 transfer learning + Grad-CAM | ~87,000 augmented leaf images |
 
-| Artifact | Purpose |
-| --- | --- |
-| `crop_recommendation.joblib` | Crop recommendation |
-| `crop_yield.joblib` | Crop yield regression |
-| `crop_price.joblib` | Market price regression |
-| `disease_model.h5` | Plant disease classification |
-
-The repository includes `backend/models/disease_labels.json`, which maps the disease model outputs to the 38 original training classes. The trained binary artifacts are excluded from Git due to their size and must be supplied separately. Keep scikit-learn and legacy Keras compatibility versions aligned with the serialized models.
+> Note: trained model artifacts are not committed to git (size).
 
 ## Run locally
 
-Use **Python 3.11** and **Node.js 22**. Start the backend and frontend in separate terminals, each from the repository root.
-
-### Backend
+Requirements: **Python 3.11**, **Node.js 22**.
 
 ```bash
+# Backend (terminal 1)
 cd backend
 python3.11 -m venv env
 ./env/bin/python -m pip install -r requirements.txt
 [ -f .env ] || cp .env.example .env
 ./env/bin/python -m uvicorn main:app --reload --port 8000
+# check http://localhost:8000/health — all four models should report loaded: true
+# API docs: http://localhost:8000/docs
 ```
 
-Open the [health endpoint](http://localhost:8000/health) and confirm that all four models report `loaded: true`. Interactive API documentation is available at [localhost:8000/docs](http://localhost:8000/docs).
-
-### Frontend
-
 ```bash
+# Frontend (terminal 2)
 cd frontend
 npm ci
-[ -f .env ] || cp .env.example .env
+[ -f .env ] || cp .env.example .env   # set NEXT_PUBLIC_API_URL=http://localhost:8000
 npx prisma generate
-npm run dev
+npm run dev                            # http://localhost:3000
 ```
 
-Open [localhost:3000](http://localhost:3000).
+With an empty `DATABASE_URL`, history is stored in the browser (up to 50 results) — no database needed for a quick local run.
 
-For local development, configure `frontend/.env` using the example below.
-
-```dotenv
-NEXT_PUBLIC_API_URL=http://localhost:8000
-DATABASE_URL=
-```
-
-With `npm run dev`, the browser sends predictions to the Next.js server, which forwards them to `NEXT_PUBLIC_API_URL`. Keep FastAPI running; if Next.js picks another port (such as `3001`), open the URL it prints. No backend CORS change is needed for those requests.
-
-With an empty database URL, the frontend stores up to 50 prediction results in the local browser. To use PostgreSQL, set `DATABASE_URL` to a database connection string. For a new empty Neon database, use its direct connection string to apply the versioned migrations from the frontend directory.
+## Tests
 
 ```bash
-npx prisma migrate deploy
-npx prisma migrate status
+cd frontend && npm run lint && npm test -- --runInBand && npm run build
+cd backend && ./env/bin/python -m pytest -q
 ```
 
-Switch to the pooled connection string for application requests and restart the frontend.
+## Roadmap
 
-## Testing
+- [ ] Publish model artifacts (GitHub Releases / Hugging Face) for one-command local setup
+- [ ] Hindi + Telugu interface for farmer accessibility
+- [ ] Weather API integration (auto-fill temperature/humidity/rainfall by location)
+- [ ] Treatment suggestions per detected disease
+- [ ] Mobile PWA / offline disease check
 
-From `frontend/`:
+## Contributing
 
-```bash
-npm run lint
-npm test -- --runInBand
-npm run build
-```
+Issues and PRs are welcome — especially dataset improvements, regional crop coverage, and translations. Please open an issue first for larger changes.
 
-From `backend/`:
+## Author
 
-```bash
-./env/bin/python -m pip install -r requirements-dev.txt
-./env/bin/python -m pytest -q
-```
+Built by **Aadhyanth** — VIT Chennai CSE 2025, full-stack + AI developer, Hyderabad.
+Portfolio: [aadhyanth.in](https://aadhyanth.in) · GitHub: [@AADHYANTH](https://github.com/AADHYANTH)
 
-To run the browser regression suite, start FastAPI with all four models loaded and start `npm run dev` with `DATABASE_URL` empty so test results stay in the test browser. Then, from `frontend/`:
+## License
 
-```bash
-npx playwright install chromium
-npm run test:e2e
-```
+MIT — see [LICENSE](LICENSE).
 
-Set `E2E_BASE_URL` to the URL printed by Next.js if it didn't start on port `3000`. The suite exercises three scenarios per predictor, including validation and recovery, and checks PDF downloads and local history.
+---
 
-## Deployment
-
-The intended cloud setup is Vercel Hobby for the Next.js frontend and Python container, Vercel Container Registry for the model-containing image, and Neon Free for PostgreSQL. The Docker image includes all four model artifacts and the disease label mapping. Cloud deployment and public URL verification are pending.
-
-For the frontend, set the Vercel project root to `frontend`, use Node.js 22 and the build command `npm run build`. Configure the following environment variables in production.
-
-| Service | Variable | Value |
-| --- | --- | --- |
-| Frontend | `NEXT_PUBLIC_API_URL` | Deployed HTTPS API origin |
-| Frontend | `DATABASE_URL` | Pooled Neon PostgreSQL connection string |
-| Backend | `ENV` | `production` |
-| Backend | `MODEL_DIR` | `models` |
-| Backend | `PORT` | `8000` |
-| Backend | `ALLOWED_ORIGINS` | Exact frontend production origin |
-
-Store database credentials in environment variables and keep `.env` files out of version control. Check the hosted `/health` endpoint, exercise all prediction features and confirm results persist in the dashboard before sharing the production URL.
+⭐ **If AgriVision is useful or interesting to you, a star helps other developers and farmers discover it. Thank you!**
