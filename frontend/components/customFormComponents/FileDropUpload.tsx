@@ -12,7 +12,7 @@ import DiseaseResultCard, {
   type DiseaseResult,
 } from '../cards/DiseaseResultCard';
 
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024;
 const ACCEPTED_TYPES = {
   'image/jpeg': ['.jpg', '.jpeg'],
   'image/png': ['.png'],
