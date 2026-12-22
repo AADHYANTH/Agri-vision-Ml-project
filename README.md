@@ -12,7 +12,7 @@
 
 > **Try it now, no signup:** https://agrivision-aadhyanth.vercel.app/
 
-![AgriVision home page](https://agrivision-aadhyanth.vercel.app/images/homepage-hero.jpg)
+![AgriVision home page](docs/screenshots/home.jpg)
 
 ---
 
@@ -29,6 +29,10 @@ A farmer's season is decided by four questions: *What should I plant? How much w
 - 🗂️ **Prediction history** — per-browser history stored in PostgreSQL via Prisma.
 - 📄 **PDF reports** — export any prediction, its explanation, and the disease heatmap.
 
+
+| Disease detection | Yield estimation |
+|---|---|
+| ![Disease detection](docs/screenshots/disease-detection.jpg) | ![Yield estimation](docs/screenshots/yield-estimate.jpg) |
 
 ## Demo walkthrough (2 minutes)
 
